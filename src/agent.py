@@ -45,13 +45,65 @@ MODEL = os.environ.get("FOUNDRY_MODEL", "gpt-4.1")
 PROJECT_ENDPOINT = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "")
 
 
+HOSTED_AGENT_REGIONS = {
+    "eastus2", "northcentralus", "swedencentral", "canadacentral",
+    "southeastasia", "westus", "westus3", "japaneast", "australiaeast",
+}
+
+
 def _project_client() -> AIProjectClient:
     if not PROJECT_ENDPOINT:
         raise RuntimeError("FOUNDRY_PROJECT_ENDPOINT が未設定。.env を確認してください。")
+    # allow_preview=True で Foundry-Features: HostedAgents=V1Preview ヘッダが付与される
     return AIProjectClient(
         endpoint=PROJECT_ENDPOINT,
         credential=DefaultAzureCredential(),
+        allow_preview=True,
     )
+
+
+def _infer_region_from_endpoint(endpoint: str) -> str | None:
+    """エンドポイントのホスト名からリージョン名を推定する（ベストエフォート）。"""
+    import re
+    m = re.search(r"//([^.]+)\.services\.ai\.azure\.com", endpoint)
+    if not m:
+        return None
+    host = m.group(1).lower()
+    for region in HOSTED_AGENT_REGIONS:
+        if region in host:
+            return region
+    return None
+
+
+def _preflight_checks() -> None:
+    """
+    deploy() 実行前のガード。Hosted Agent 環境が整っていなければ早期に停止する。
+    .github/copilot-instructions.md の Section 0.4 と対応。
+    """
+    errors: list[str] = []
+
+    if not PROJECT_ENDPOINT:
+        errors.append("FOUNDRY_PROJECT_ENDPOINT が未設定 (.env を確認)")
+    if not AGENT_NAME:
+        errors.append("AGENT_NAME が未設定 (.env を確認)")
+
+    if PROJECT_ENDPOINT:
+        region = _infer_region_from_endpoint(PROJECT_ENDPOINT)
+        if region is None:
+            print(
+                "WARNING: エンドポイントからリージョンを判定できません。"
+                "Hosted Agent 対応リージョンか確認してください。",
+                file=sys.stderr,
+            )
+        elif region not in HOSTED_AGENT_REGIONS:
+            errors.append(
+                f"プロジェクトのリージョン '{region}' は Hosted Agent 非対応。"
+                f"対応リージョン: {sorted(HOSTED_AGENT_REGIONS)}"
+            )
+
+    if errors:
+        msg = "Preflight checks failed:\n  - " + "\n  - ".join(errors)
+        raise RuntimeError(msg)
 
 
 def get_clients() -> tuple[AIProjectClient, object]:
@@ -153,6 +205,9 @@ def deploy(dry_run: bool = False) -> None:
 
     if not params.get("name"):
         raise RuntimeError("AGENT_NAME が未設定で CS YAML にも名前がありません。")
+
+    # 環境が整っているか確認（リージョン / 必須変数 / 認証など）
+    _preflight_checks()
 
     project, _ = get_clients()
     # _cs_* で始まる補助キーは Foundry に渡さない
