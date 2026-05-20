@@ -1,2 +1,101 @@
 # foundry-agent-poc
-create foundry agent from Copilot Studio
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/)
+
+Copilot Studio エージェントを Azure AI Foundry Agent Service へ移行するための、
+GitHub Copilot 連携 PoC リポジトリ。
+
+> **ローコードのユーザーへ:** インストール不要で始められます → **[START-HERE.md](./START-HERE.md)**
+
+## 何ができるか
+
+VS Code の GitHub Copilot (Agent mode) に **Copilot Studio の編集 URL** を
+貼り付けるだけで、以下が自動で進みます。
+
+1. URL から環境 ID / Bot ID を抽出
+2. `pac copilot extract-template` でエージェント定義を取得
+3. 抽出物を解析し `migration/mapping.yaml` を生成
+4. Foundry Agent Service の SDK スケルトンを `src/` 配下に生成
+5. 手動対応が必要な項目を `migration/manual-tasks.md` に列挙
+
+## 前提条件（初回のみ）
+
+```bash
+# Power Platform CLI
+# Windows:   winget install Microsoft.PowerAppsCLI
+# macOS/Linux: dotnet tool install --global Microsoft.PowerApps.CLI.Tool
+
+pac --version
+
+# 移行元環境への認証
+pac auth create --environment https://<your-env>.crm.dynamics.com
+
+# Python 環境
+python -m venv .venv
+. .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 環境変数
+cp .env.template .env  # 値を編集
+```
+
+## 使い方
+
+### A. GitHub Copilot Agent mode（推奨）
+
+1. VS Code で本リポジトリを開く
+2. Copilot Chat を Agent mode に切り替え
+3. 編集 URL をそのまま貼り付ける
+   ```
+   https://copilotstudio.microsoft.com/environments/{envId}/bots/{botId}/...
+   ```
+4. Copilot が `.github/copilot-instructions.md` のルールに従い処理
+
+### B. CLI（フォールバック）
+
+```bash
+python scripts/migrate.py "https://copilotstudio.microsoft.com/environments/{envId}/bots/{botId}/..."
+```
+
+抽出後、Copilot Chat で以下を依頼：
+
+```
+@workspace migration/input/ を解析して migration/mapping.yaml を生成し、
+src/ 配下に Foundry SDK スケルトンを作成してください。
+mapping のスキーマは migration/schema/mapping.schema.json に従ってください。
+```
+
+## ディレクトリ構成
+
+```
+.github/copilot-instructions.md   ← 開発標準の本体（Copilot への指示）
+.vscode/                          ← VS Code タスク / 推奨設定
+scripts/migrate.py                ← フォールバック CLI
+migration/
+  schema/mapping.schema.json      ← mapping.yaml のスキーマ
+  examples/mapping.example.yaml   ← 参考例
+  input/                          ← 抽出物の置き場（gitignore）
+  mapping.yaml                    ← ← 解析結果（成果物）
+  manual-tasks.md                 ← ← 手動対応リスト（成果物）
+src/
+  agent.py                        ← PromptAgentDefinition
+  tools/                          ← Function Tool 群
+  prompts/instructions.md         ← メインプロンプト
+  knowledge/sources.yaml          ← Knowledge 設定
+tests/
+  regression/                     ← CS 由来シナリオの回帰テスト
+  evaluations/                    ← Foundry Evaluations 設定
+```
+
+## 品質ゲート
+
+リリース前に以下を満たすこと：
+
+- [ ] `migration/mapping.yaml` の全項目が Foundry 側にマッピング済（不明=0）
+- [ ] `pytest tests/` 全通過
+- [ ] 回帰シナリオで意図一致率 ≥ 90%
+- [ ] Foundry Evaluations: groundedness ≥ 0.8, relevance ≥ 0.8
+- [ ] 環境変数の Key Vault 化、Managed Identity 設定済
+- [ ] App Insights 連携完了
+
+詳細は `.github/copilot-instructions.md` の「品質ゲート」セクション参照。

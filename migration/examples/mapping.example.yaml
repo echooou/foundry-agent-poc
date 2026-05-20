@@ -1,0 +1,119 @@
+# mapping.yaml の参考例
+# Copilot Studio の単純な FAQ エージェント（Topic 3 個、Knowledge 1 件、Action 1 件）を
+# Foundry へマッピングしたケース。実際の出力もこの形に揃えること。
+
+schema_version: "1.0"
+
+source:
+  environment_id: "00000000-0000-0000-0000-000000000001"
+  bot_id: "00000000-0000-0000-0000-000000000002"
+  extracted_at: "2026-05-20T04:00:00Z"
+  edit_url: "https://copilotstudio.microsoft.com/environments/.../bots/..."
+
+agent:
+  name: hr-faq-agent
+  display_name: "HR FAQ Agent"
+  description: "社内 HR 規程に関する Q&A を行うエージェント"
+  model: gpt-4.1
+  orchestration_mode: generative
+
+main_instructions:
+  source: |
+    You are an HR assistant for Contoso Japan.
+    Answer questions about leave policy, benefits, and onboarding.
+    If unsure, ask clarifying questions before answering.
+  foundry_target: src/prompts/instructions.md
+
+topics:
+  - id: topic_greeting
+    name: Greeting
+    description: ユーザーへの初回挨拶
+    triggers: ["こんにちは", "hi", "hello"]
+    node_count: 2
+    has_external_call: false
+    foundry_strategy: drop
+    foundry_target: null
+    manual_required: false
+    notes: "Foundry の生成オーケストレーションがネイティブ対応"
+
+  - id: topic_leave_policy
+    name: LeavePolicy
+    description: 休暇制度に関する質問への回答
+    triggers: ["休暇", "有給", "leave", "vacation"]
+    node_count: 4
+    has_external_call: false
+    foundry_strategy: instructions_block
+    foundry_target: "src/prompts/instructions.md#leave-policy"
+    manual_required: false
+    notes: "Knowledge source 経由で回答するため、instructions に方針のみ記載"
+
+  - id: topic_request_leave
+    name: RequestLeave
+    description: 休暇申請を Power Automate で実行
+    triggers: ["休暇申請", "申請したい"]
+    node_count: 7
+    has_external_call: true
+    foundry_strategy: function_tool
+    foundry_target: src/tools/request_leave.py
+    manual_required: true
+    notes: "Power Automate Flow の中身を Function Tool に書き直す必要あり"
+
+knowledge_sources:
+  - name: HRPolicySharePoint
+    type: sharepoint
+    source_uri: "https://contoso.sharepoint.com/sites/hr/Shared%20Documents/Policies"
+    foundry_tool: SharePointTool
+    connection_id_env: SHAREPOINT_CONNECTION_ID
+    manual_required: true
+    notes: "Foundry 側で SharePoint connection を作成し ID を .env に設定"
+
+actions:
+  - name: SubmitLeaveRequest
+    source_type: power_automate_flow
+    source_id: "00000000-0000-0000-0000-000000000003"
+    input_schema:
+      type: object
+      required: [start_date, end_date, leave_type]
+      properties:
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        leave_type: { type: string, enum: [annual, sick, other] }
+    output_schema:
+      type: object
+      properties:
+        request_id: { type: string }
+        status: { type: string }
+    foundry_tool: FunctionTool
+    foundry_target: src/tools/request_leave.py
+    manual_required: true
+    notes: "Flow のロジック（承認者ルーティング等）は手動で再実装"
+
+entities:
+  - name: LeaveType
+    kind: closed_list
+    items: [annual, sick, maternity, other]
+
+environment_variables:
+  - key: SHAREPOINT_CONNECTION_ID
+    type: string
+    used_by: [HRPolicySharePoint]
+    foundry_target: env
+    manual_required: true
+
+  - key: HR_API_KEY
+    type: secret
+    used_by: [SubmitLeaveRequest]
+    foundry_target: key_vault
+    key_vault_secret_name: hr-api-key
+    manual_required: true
+
+channels:
+  teams: true
+  demo_website: false
+  custom_website: false
+  m365_copilot: false
+
+unresolved:
+  - category: adaptive_card
+    description: "topic_request_leave の確認ステップが Adaptive Card 前提。Foundry ではテキストでの確認になるためフロー再検討が必要"
+    source_file: migration/input/agent/topics/topic_request_leave.yaml

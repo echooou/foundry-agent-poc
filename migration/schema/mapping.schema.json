@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/foundry-agent-poc/mapping.schema.json",
+  "title": "Copilot Studio -> Foundry Mapping",
+  "type": "object",
+  "required": ["agent", "topics", "knowledge_sources", "actions", "environment_variables"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "source": {
+      "type": "object",
+      "description": "抽出元の Copilot Studio エージェント情報",
+      "required": ["environment_id", "bot_id", "extracted_at"],
+      "properties": {
+        "environment_id": { "type": "string", "format": "uuid" },
+        "bot_id": { "type": "string", "format": "uuid" },
+        "extracted_at": { "type": "string", "format": "date-time" },
+        "edit_url": { "type": "string", "format": "uri" }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["name", "model"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "kebab-case のエージェント名"
+        },
+        "display_name": { "type": "string" },
+        "description": { "type": "string" },
+        "model": {
+          "type": "string",
+          "description": "Foundry 側で使用するモデル名（例: gpt-4.1, gpt-4o, o3-mini）"
+        },
+        "orchestration_mode": {
+          "type": "string",
+          "enum": ["generative", "classic"]
+        }
+      }
+    },
+    "main_instructions": {
+      "type": "object",
+      "required": ["source", "foundry_target"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Copilot Studio 側のメインプロンプト原文"
+        },
+        "foundry_target": {
+          "type": "string",
+          "description": "Foundry 側で配置するファイル（通常 src/prompts/instructions.md）"
+        }
+      }
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "foundry_strategy", "manual_required"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "triggers": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "node_count": { "type": "integer", "minimum": 0 },
+          "has_external_call": { "type": "boolean" },
+          "foundry_strategy": {
+            "type": "string",
+            "enum": ["instructions_block", "function_tool", "sub_agent", "drop"],
+            "description": "instructions_block=メインプロンプトに統合 / function_tool=Tool 化 / sub_agent=A2A 子エージェント / drop=Foundry がネイティブ対応"
+          },
+          "foundry_target": {
+            "type": "string",
+            "description": "生成先のファイルパスまたはプロンプト内セクション名"
+          },
+          "manual_required": { "type": "boolean" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "knowledge_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "foundry_tool", "manual_required"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["sharepoint", "public_website", "uploaded_file", "dataverse", "azure_ai_search", "other"]
+          },
+          "source_uri": { "type": "string" },
+          "foundry_tool": {
+            "type": "string",
+            "enum": ["FileSearchTool", "SharePointTool", "AzureAISearchTool", "BingGroundingTool", "BingCustomSearchTool"]
+          },
+          "connection_id_env": {
+            "type": "string",
+            "description": "Foundry の接続 ID を保持する環境変数名"
+          },
+          "manual_required": { "type": "boolean" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "source_type", "foundry_tool", "manual_required"],
+        "properties": {
+          "name": { "type": "string" },
+          "source_type": {
+            "type": "string",
+            "enum": ["power_automate_flow", "custom_connector", "ai_builder", "other"]
+          },
+          "source_id": { "type": "string" },
+          "input_schema": {
+            "type": "object",
+            "description": "JSON Schema 形式の入力定義（取得できた範囲）"
+          },
+          "output_schema": {
+            "type": "object",
+            "description": "JSON Schema 形式の出力定義（取得できた範囲）"
+          },
+          "foundry_tool": {
+            "type": "string",
+            "enum": ["FunctionTool", "OpenApiTool", "LogicAppsTool", "McpTool"]
+          },
+          "foundry_target": { "type": "string" },
+          "manual_required": { "type": "boolean" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["prebuilt", "closed_list", "regex", "custom"]
+          },
+          "items": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "environment_variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "foundry_target"],
+        "properties": {
+          "key": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["string", "number", "boolean", "json", "secret"]
+          },
+          "used_by": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "この変数を参照する topic / action 名"
+          },
+          "foundry_target": {
+            "type": "string",
+            "enum": ["env", "key_vault", "managed_identity_resource"],
+            "description": "env=.env / key_vault=Azure Key Vault リファレンス / managed_identity_resource=Foundry の接続"
+          },
+          "key_vault_secret_name": { "type": "string" },
+          "manual_required": { "type": "boolean" }
+        }
+      }
+    },
+    "channels": {
+      "type": "object",
+      "description": "チャネル統合は Foundry 側で再構成が必要なため、参照情報のみ保持",
+      "properties": {
+        "teams": { "type": "boolean" },
+        "demo_website": { "type": "boolean" },
+        "custom_website": { "type": "boolean" },
+        "m365_copilot": { "type": "boolean" }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "description": "抽出物から読み取れず、人手判断が必要だった項目",
+      "items": {
+        "type": "object",
+        "required": ["category", "description"],
+        "properties": {
+          "category": { "type": "string" },
+          "description": { "type": "string" },
+          "source_file": { "type": "string" }
+        }
+      }
+    }
+  }
+}

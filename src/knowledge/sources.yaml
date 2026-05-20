@@ -1,0 +1,18 @@
+# Knowledge ソース設定
+# GitHub Copilot は mapping.yaml.knowledge_sources からこのファイルを生成する。
+#
+# Foundry Tool との対応:
+#   sharepoint       -> SharePointTool
+#   public_website   -> BingGroundingTool
+#   uploaded_file    -> FileSearchTool（事前に Vector Store にアップロード）
+#   dataverse        -> AzureAISearchTool（要インデックス再作成）
+#   azure_ai_search  -> AzureAISearchTool
+
+sources: []
+
+# 例:
+# sources:
+#   - name: HRPolicySharePoint
+#     tool: SharePointTool
+#     connection_id_env: SHAREPOINT_CONNECTION_ID
+#     scope: "https://contoso.sharepoint.com/sites/hr"
