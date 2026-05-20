@@ -46,17 +46,43 @@ cp .env.template .env  # FOUNDRY_PROJECT_ENDPOINT と AGENT_NAME を必ず設定
 
 ### デプロイコマンド
 
+Hosted Agent の場合、デプロイ方式は 2 通り：
+
+#### A. azd 方式（推奨・本番向け）
+
+ACR にコンテナイメージを push し、Foundry がそれを実行する正式な Hosted Agent デプロイ。
+
+```bash
+# 1. Azure Developer CLI の agent 拡張をインストール（初回のみ）
+azd ext install azure.ai.agents
+
+# 2. プロジェクト初期化（対話式）— azure.yaml / infra/ / Dockerfile 生成
+azd ai agent init
+
+# 3. Azure リソースのプロビジョニング — Foundry / ACR / Managed Identity / RBAC
+azd provision
+
+# 4. デプロイ — コンテナビルド → ACR push → Foundry 実行
+azd deploy
+```
+
+#### B. SDK 方式（PoC・検証向け）
+
 ```bash
 # Foundry に新バージョンを登録（完了時に migration/handoff.md も自動生成）
 python -m src.agent
 
 # スモーク回帰
 pytest tests/regression/ -m smoke
+```
 
-# 変更を GitHub に反映
+#### 共通: GitHub に反映
+
+```bash
 git add migration/mapping.yaml migration/manual-tasks.md migration/handoff.md \
-        src/ tests/regression/ migration/.deploy-history.jsonl
-git commit -m "deploy: <agent-name> v<version>"
+        migration/.intake.json src/ tests/regression/ migration/.deploy-history.jsonl
+# azd 方式なら azure.yaml infra/ Dockerfile も追加
+git commit -m "deploy: <agent-name>"
 git push
 ```
 

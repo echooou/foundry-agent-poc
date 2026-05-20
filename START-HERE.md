@@ -67,12 +67,29 @@ pac auth create --environment https://<あなたの環境>.crm.dynamics.com
 4. チャットの右下のメニューで **「Agent」** モードに切り替え
 5. コピーした URL をそのまま貼って Enter
 
-あとは Copilot が自動で動きます。  
-完了すると、左のファイル一覧に以下が増えています：
+### 3.1 Copilot から最初に 3 つ聞かれます
+
+URL を貼ると、いきなり処理を始めず、**Copilot は以下の 3 点を確認**します：
+
+1. **Copilot Studio の URL**（貼ったものでよいか）
+2. **エージェントタイプ**
+   - **Hosted Agent**（推奨）: Foundry がランタイムをホスト。本番運用が容易。
+   - **Prompt Agent**: クライアント側で会話状態を制御。柔軟だが実装負担あり。
+   - 迷ったら **Hosted Agent** を選んでください。
+3. **実装言語**: 現在この PoC は **Python 前提**。Python でよいか確認されます。
+   - C# / TypeScript 等を希望する場合、`mapping.yaml` と引き継ぎ書のみ生成され、
+     SDK 実装は Azure 開発チームに依頼する流れになります。
+
+回答は `migration/.intake.json` に保存され、2回目以降は
+「前回の設定（Hosted / Python）で続けますか？」だけ聞かれます。
+
+### 3.2 自動生成される成果物
+
+3 つに答えたあとは Copilot が自動で動きます。完了すると、左のファイル一覧に以下が増えています：
 
 - `migration/mapping.yaml` ← 移行内容のまとめ
 - `migration/manual-tasks.md` ← 手で対応が必要なリスト
-- `src/` 配下 ← Foundry 用の Python コード
+- `src/` 配下 ← Foundry 用の Python コード（Python 選択時）
 
 ---
 
@@ -104,9 +121,13 @@ mapping.yaml を確認して問題なければ、Foundry にエージェント�
 3. **Copilot Chat に依頼**
    > Foundry にデプロイしてください
 
-   Copilot が事前チェックを行い、問題なければ
-   `python -m src.agent` を実行する許可を求めてきます。承認すると、
-   - 新しい Agent バージョンが Foundry に登録され
+   Copilot がまず **デプロイ方式** を聞いてきます：
+   - **azd 方式（推奨・本番向け）**: `azd provision` → `azd deploy` で
+     コンテナを ACR にプッシュ、Foundry が実行。Bicep/Terraform 連携や CI/CD に向く
+   - **SDK 方式（PoC 向け）**: `python -m src.agent` で `create_agent(...)` を直接呼ぶ簡易版
+
+   どちらでも、承認すると：
+   - 新しい Agent が Foundry に登録され
    - `migration/.deploy-history.jsonl` にデプロイ履歴が追記され
    - `migration/handoff.md` に **Azure 開発チーム向けの引き継ぎ書** が自動生成され
    - 軽い回帰テストが走ります
