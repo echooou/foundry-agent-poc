@@ -125,6 +125,13 @@ migration/
   mapping.yaml                    ← ← 解析結果（成果物）
   manual-tasks.md                 ← ← 手動対応リスト（成果物）
   handoff.md                      ← ← Azure 開発チームへの引き継ぎ書（デプロイ時自動生成）
+hosted/                           ← Hosted Agent コンテナ一式
+  Dockerfile                      ← コンテナイメージ定義
+  main.py                         ← Responses Protocol ハンドラー
+  requirements.txt                ← コンテナ用 Python 依存
+  agent.yaml                      ← エージェントスキーマ定義
+  tools/                          ← コンテナ内ツール実装
+  prompts/instructions.md         ← コンテナ内システムプロンプト
 src/
   agent.py                        ← create_agent() を呼ぶ Hosted Agent エントリ
   cs_loader.py                    ← Copilot Studio YAML ローダー
@@ -137,6 +144,23 @@ tests/
   regression/                     ← CS 由来シナリオの回帰テスト
   evaluations/                    ← Foundry Evaluations 設定
 ```
+
+## Hosted Agent 既知の注意点
+
+実際のデプロイで判明したハマりポイント：
+
+| 項目 | 詳細 |
+|------|------|
+| SDK バージョン | `azure-ai-projects>=2.1.0` 必須（コンテナ内も同様） |
+| `allow_preview` | `AIProjectClient(allow_preview=True)` が必須（Hosted Agents はプレビュー機能） |
+| プロトコル版 | `1.0.0` を指定すること（`2025-03-26` は未サポート） |
+| ツール定義形式 | Responses API はフラット形式 `{"type":"function","name":"...","parameters":{...}}`<br>Chat Completions 形式 `{"type":"function","function":{...}}` はエラーになる |
+| RBAC: モデル推論 | エージェント Instance Identity に **Cognitive Services OpenAI User** ロールが必要 |
+| RBAC: ACR Pull | プロジェクト Managed Identity に **AcrPull** ロールが必要 |
+| RBAC: Foundry | ユーザーに **Foundry Owner** + **Foundry Project Manager** が必要<br>（Cognitive Services 系ロールや Azure AI Developer では不可） |
+| 環境変数 | コンテナは `AZURE_AI_MODEL_DEPLOYMENT_NAME` を参照（`FOUNDRY_PROJECT_ENDPOINT` は自動注入） |
+| ACR ビルド (Win) | 日本語コメント含むソースは `az acr build --no-logs` で UnicodeEncodeError 回避 |
+| ポータル表示 | Hosted Agents はプレビューのため Foundry ポータルに表示されない（API のみ） |
 
 ## 品質ゲート
 

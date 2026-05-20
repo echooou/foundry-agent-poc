@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/microsoft/AgentSchema/refs/heads/main/schemas/v1.0/ContainerAgent.yaml
+kind: hosted
+name: test-hcma-agent
+protocols:
+  - protocol: responses
+    version: 1.0.0
+resources:
+  cpu: "0.5"
+  memory: 1Gi
+environment_variables:
+  - name: AZURE_AI_MODEL_DEPLOYMENT_NAME
+    value: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+  - name: DATAVERSE_URL
+    value: ${DATAVERSE_URL}
+  - name: DATAVERSE_TENANT_ID
+    value: ${DATAVERSE_TENANT_ID}
+  - name: DATAVERSE_CLIENT_ID
+    value: ${DATAVERSE_CLIENT_ID}
+  - name: DATAVERSE_CLIENT_SECRET
+    value: ${DATAVERSE_CLIENT_SECRET}
