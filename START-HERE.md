@@ -87,6 +87,47 @@ Copilot が日本語で要約を返します。
 
 ---
 
+## ステップ 5：Foundry にデプロイする
+
+mapping.yaml を確認して問題なければ、Foundry にエージェントを作成します。
+
+1. **Azure にログイン**（ターミナルで1回だけ）
+   ```bash
+   az login --use-device-code
+   ```
+   表示されたコードをブラウザに入れてログイン。
+
+2. **`.env` を編集**（左のファイル一覧から `.env` を開く）
+   - `FOUNDRY_PROJECT_ENDPOINT` に Foundry Portal の Library endpoint を貼る
+   - `AGENT_NAME` に好きな名前（例: `hr-faq-agent`）
+
+3. **Copilot Chat に依頼**
+   > Foundry にデプロイしてください
+
+   Copilot が事前チェックを行い、問題なければ
+   `python -m src.agent` を実行する許可を求めてきます。承認すると、
+   - 新しい Agent バージョンが Foundry に登録され
+   - `migration/.deploy-history.jsonl` にデプロイ履歴が追記され
+   - `migration/handoff.md` に **Azure 開発チーム向けの引き継ぎ書** が自動生成され
+   - 軽い回帰テストが走ります
+
+4. **Azure 開発チームへ共有する（機能追加が必要な場合）**
+   `migration/handoff.md` をそのまま Azure 開発チームに渡します。
+   - ✅ 自動移行できた部分
+   - 🛠 手動で設定が必要な部分（Key Vault / Connection / RBAC など）
+   - ❌ 自動では移行できなかった部分（Adaptive Card / AI Builder 等）
+   - 🔍 翻訳済みだがレビューが必要な部分
+
+   が一目で分かるので、依頼内容の説明に時間をかけずに済みます。
+
+5. **結果を共有する**
+   作業内容を残したい場合は、Copilot Chat に：
+   > 変更を GitHub に push してください
+
+   とお願いすると、コミットメッセージを作って push してくれます。
+
+---
+
 ## よくある質問
 
 **Q. Codespaces が起動しない／エラーが出る**  

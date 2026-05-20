@@ -17,6 +17,8 @@ VS Code の GitHub Copilot (Agent mode) に **Copilot Studio の編集 URL** を
 3. 抽出物を解析し `migration/mapping.yaml` を生成
 4. Foundry Agent Service の SDK スケルトンを `src/` 配下に生成
 5. 手動対応が必要な項目を `migration/manual-tasks.md` に列挙
+6. （承認後）`python -m src.agent` で Foundry にデプロイ + 履歴記録
+7. （承認後）変更を `git push` で GitHub に反映
 
 ## 前提条件（初回のみ）
 
@@ -30,13 +32,32 @@ pac --version
 # 移行元環境への認証
 pac auth create --environment https://<your-env>.crm.dynamics.com
 
+# Azure CLI (Foundry へのデプロイで使用)
+az login  # Codespaces 上では: az login --use-device-code
+
 # Python 環境
 python -m venv .venv
 . .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # 環境変数
-cp .env.template .env  # 値を編集
+cp .env.template .env  # FOUNDRY_PROJECT_ENDPOINT と AGENT_NAME を必ず設定
+```
+
+### デプロイコマンド
+
+```bash
+# Foundry に新バージョンを登録（完了時に migration/handoff.md も自動生成）
+python -m src.agent
+
+# スモーク回帰
+pytest tests/regression/ -m smoke
+
+# 変更を GitHub に反映
+git add migration/mapping.yaml migration/manual-tasks.md migration/handoff.md \
+        src/ tests/regression/ migration/.deploy-history.jsonl
+git commit -m "deploy: <agent-name> v<version>"
+git push
 ```
 
 ## 使い方
@@ -77,8 +98,12 @@ migration/
   input/                          ← 抽出物の置き場（gitignore）
   mapping.yaml                    ← ← 解析結果（成果物）
   manual-tasks.md                 ← ← 手動対応リスト（成果物）
+  handoff.md                      ← ← Azure 開発チームへの引き継ぎ書（デプロイ時自動生成）
 src/
-  agent.py                        ← PromptAgentDefinition
+  agent.py                        ← create_agent() を呼ぶ Hosted Agent エントリ
+  cs_loader.py                    ← Copilot Studio YAML ローダー
+  tool_builder.py                 ← tools[] 配列ビルダー
+  handoff.py                      ← migration/handoff.md 生成ロジック
   tools/                          ← Function Tool 群
   prompts/instructions.md         ← メインプロンプト
   knowledge/sources.yaml          ← Knowledge 設定

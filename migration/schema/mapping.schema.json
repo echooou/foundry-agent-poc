@@ -99,7 +99,8 @@
           "source_uri": { "type": "string" },
           "foundry_tool": {
             "type": "string",
-            "enum": ["FileSearchTool", "SharePointTool", "AzureAISearchTool", "BingGroundingTool", "BingCustomSearchTool"]
+            "enum": ["file_search", "sharepoint_grounding", "azure_ai_search", "bing_grounding", "bing_custom_search"],
+            "description": "Hosted Agent の tools[].type 値"
           },
           "connection_id_env": {
             "type": "string",
@@ -132,7 +133,8 @@
           },
           "foundry_tool": {
             "type": "string",
-            "enum": ["FunctionTool", "OpenApiTool", "LogicAppsTool", "McpTool"]
+            "enum": ["function", "openapi", "logic_apps", "mcp"],
+            "description": "Hosted Agent の tools[].type 値"
           },
           "foundry_target": { "type": "string" },
           "manual_required": { "type": "boolean" },

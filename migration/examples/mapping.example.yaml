@@ -62,7 +62,7 @@ knowledge_sources:
   - name: HRPolicySharePoint
     type: sharepoint
     source_uri: "https://contoso.sharepoint.com/sites/hr/Shared%20Documents/Policies"
-    foundry_tool: SharePointTool
+    foundry_tool: sharepoint_grounding
     connection_id_env: SHAREPOINT_CONNECTION_ID
     manual_required: true
     notes: "Foundry 側で SharePoint connection を作成し ID を .env に設定"
@@ -83,7 +83,7 @@ actions:
       properties:
         request_id: { type: string }
         status: { type: string }
-    foundry_tool: FunctionTool
+    foundry_tool: function
     foundry_target: src/tools/request_leave.py
     manual_required: true
     notes: "Flow のロジック（承認者ルーティング等）は手動で再実装"
